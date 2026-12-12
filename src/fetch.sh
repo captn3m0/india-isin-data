@@ -31,7 +31,7 @@ function fetch_page() {
   echo "[+] $1/$2"
   sleep "$PAGE_DELAY"
   api_get "${API}&isin=$1&page=$2&per_page=$PER_PAGE" '.data | type == "array"'
-  jq --raw-output '.data[] | [.field_isin, .isin_description__value, .name, .security_description, .isin_status] | map(. // "") | @csv' "$RESP" >> "$3"
+  jq --raw-output '.data[] | [.field_isin, .isin_description__value, .name, .security_description, .isin_status] | map(. // "" | sub("^\"(?<v>.*)\"$"; "\(.v)")) | @csv' "$RESP" >> "$3"
 }
 
 function fetch_count() {
