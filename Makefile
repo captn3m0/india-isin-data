@@ -55,8 +55,9 @@ fetch-db:
 #   1. fetch latest isin.db from previous release
 #   2. fetch ISINs from NSDL search (partial for large classes)
 #   3. download the latest ISIN_DETAILS CSV (path resolved via NSDL JSON API)
-#   4. load both CSVs into isin.db (diffs go to isin_history)
+#   4. prune quote-only history, load both CSVs (diffs go to isin_history)
 update: fetch-db $(SEARCH_CSV) details
+	uv run src/main.py prune
 	uv run src/main.py load $(SEARCH_CSV)
 	if [ -f $(DETAILS_STAMP) ]; then uv run src/main.py load "$$(cat $(DETAILS_STAMP))"; fi
 	sed -i "s/^version.*/version: $(version)/" CITATION.cff

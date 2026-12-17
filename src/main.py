@@ -197,6 +197,40 @@ def load(csv_path, db_path):
     click.echo(f"Loaded {csv_path.name}: +{inserts} new, ~{updates} changed")
 
 
+def quote_only(changed_fields: str) -> bool:
+    """True if every change in a history row only adds or drops wrapping quotes."""
+    return all(
+        d.get("old", "") != d["new"]
+        and d.get("old", "").strip('"').casefold() == d["new"].strip('"').casefold()
+        for d in json.loads(changed_fields).values()
+    )
+
+
+@cli.command()
+@click.option("--db", "db_path", default="isin.db")
+def prune(db_path):
+    """Undo NSDL's Nov 2026 quote-wrapping: drop its history rows, unquote values."""
+    conn = get_conn(db_path)
+    conn.create_function("quote_only", 1, quote_only, deterministic=True)
+    with conn:
+        deleted = conn.execute(
+            "DELETE FROM isin_history WHERE quote_only(changed_fields) AND ("
+            "(source LIKE 'search:%' AND source >= 'search:2026-11-13') OR "
+            "(source LIKE 'details:%' AND source >= 'details:2026-11-12'))"
+        ).rowcount
+        unquoted = sum(
+            conn.execute(
+                f"""UPDATE isin SET {c} = substr({c}, 2, length({c}) - 2) """
+                f"""WHERE {c} LIKE '"%"' AND instr(substr({c}, 2, length({c}) - 2), '"') = 0"""
+            ).rowcount
+            for c in ISIN_CSV_MAP.values()
+        )
+    if deleted:
+        conn.execute("VACUUM")
+    conn.close()
+    click.echo(f"Pruned {deleted:,} quote-only history rows, unquoted {unquoted:,} values")
+
+
 @cli.command()
 @click.argument("db_path", type=click.Path(exists=True))
 @click.argument("csvs", nargs=-1, type=click.Path(exists=True))
