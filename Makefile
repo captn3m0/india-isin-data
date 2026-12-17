@@ -11,8 +11,8 @@ check:
 	done
 
 # Fetch ISINs from NSDL search API across every issuer class.
-# With 50k-row API pages every class fits in a few pages, so all classes
-# fetch fully; --partial-okay only kicks in if the API shrinks page sizes.
+# NSDL pages are unordered, so each class is fetched in one request
+# instead; --partial-okay only kicks in if the API shrinks page sizes.
 SEARCH_CSV := search.csv
 
 $(SEARCH_CSV): INE INF IN9 IN0 IN1 IN2 IN3 IN4 INA INB INC IND ING

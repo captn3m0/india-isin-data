@@ -2,7 +2,7 @@
 set -euo pipefail
 
 API="https://nsdl.com/web/api/v1/participant/search?search_type=DetailedSearch&name="
-PER_PAGE=50000
+PER_PAGE=1000000
 # --fail makes HTTP 4xx/5xx (and WAF error pages) abort loudly instead of feeding jq garbage
 CURL_ARGS=(-sS --fail --retry 10 --connect-timeout 30 --retry-max-time 100
   --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
@@ -48,7 +48,7 @@ function fetch_class() {
   if [ "$partial" = "1" ] && [ "$total" -gt 500 ]; then
     # Date-indexed partial fetch: fetch only pages where (page_no % 100) == (day_of_year % 100).
     # All pages get covered every 100 days (~3-4 hits/year on a daily schedule).
-    # With per_page=50000 this rarely triggers; it's a guard in case the API caps page size.
+    # Every class fits in one page; this is a guard in case the API caps page size.
     local doy
     doy=$(date +%-j)
     local bucket=$((doy % 100))
@@ -97,7 +97,7 @@ if [ "$PARTIAL_OK" != "1" ] || [ "$total" -le 500 ]; then
 fi
 
 # Sort the file in place
-sort -o "$CLASS.csv" "$CLASS.csv"
+sort -u -o "$CLASS.csv" "$CLASS.csv"
 # Remove lines that don't start with the correct prefix
 # This is to avoid ISINs like INF955L01IN9 showing up under IN9
 # Note that there is a " at the beginning to account for quoted CSVs
